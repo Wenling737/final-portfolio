@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDS457 Reflective Report — Paper, Please</title>
+<style>
+  :root{
+    --paper:#f4efe6;
+    --page-bg:#fffdf8;
+    --ink:#221e1a;
+    --muted:#6b6358;
+    --rule:#e0d7c6;
+    --accent:#8a4b2a;
+    --measure:70ch;
+    --page-h:1100px;
+    --pager-h:64px;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;height:100%;scroll-behavior:auto}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:Georgia,"Iowan Old Style","Palatino Linotype","Times New Roman",serif;
+    font-size:16px;
+    line-height:1.7;
+  }
+  [hidden]{display:none !important}
+
+  /* app shell: the reading area scrolls, the pager keeps its own row,
+     so the bar can never sit on top of the text */
+  body.paged{
+    display:flex;
+    flex-direction:column;
+    height:100vh;
+    height:100dvh;
+    overflow:hidden;
+  }
+  body.paged .topbar{flex:0 0 auto}
+  body.paged .stage{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain}
+  body.paged .pager{position:static;flex:0 0 auto}
+  body:not(.paged) .pager{display:none}
+
+  /* ---------- top bar ---------- */
+  .topbar{background:rgba(244,239,230,.92);border-bottom:1px solid var(--rule)}
+  .topbar-inner{
+    max-width:var(--measure);
+    margin:0 auto;
+    padding:12px 20px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .topbar-title{font-size:.9rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .download{
+    font:inherit;font-size:.9rem;line-height:1.2;
+    padding:10px 16px;
+    color:#fffdf8;background:var(--accent);
+    border:1px solid var(--accent);border-radius:2px;
+    cursor:pointer;
+  }
+  .download:hover{background:#783f22;border-color:#783f22}
+  .download:focus-visible,.pager-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* ---------- page shell ---------- */
+  .stage{padding:22px 20px 28px}
+  .pages{max-width:var(--measure);margin:0 auto}
+
+  .page{
+    background:var(--page-bg);
+    border:1px solid var(--rule);
+    border-radius:2px;
+    padding:38px 42px 44px;
+    min-height:var(--page-h);
+    margin:0 0 18px;
+  }
+  .page.building{height:var(--page-h);overflow:hidden;min-height:0}
+
+  /* ---------- typography ---------- */
+  h1.doc-title{
+    font-size:clamp(1.55rem,4.4vw,2rem);
+    line-height:1.25;margin:0 0 12px;letter-spacing:-.01em;
+  }
+  p.subtitle{font-size:1.06rem;line-height:1.5;margin:0 0 8px;color:#3b342c}
+  p.byline{font-size:.94rem;color:var(--muted);margin:0 0 32px;letter-spacing:.02em}
+
+  h2{
+    font-size:1.3rem;line-height:1.3;
+    margin:1.9em 0 .6em;
+    padding-bottom:.3em;
+    border-bottom:1px solid var(--rule);
+  }
+  h2:first-child,h3:first-child{margin-top:0}
+  h3{font-size:1.05rem;line-height:1.4;margin:1.6em 0 .5em;color:#2b251f}
+
+  p{margin:0 0 1.05em}
+  .h-note{font-weight:400;color:var(--muted);font-size:.92em}
+  .title-echo{font-style:italic}
+  .ai-note{font-style:italic;color:var(--muted);font-size:.94em;margin-bottom:.9em}
+
+  /* ---------- sample output figure ---------- */
+  figure.sample{
+    margin:1.7em 0 1.9em;
+    padding:18px 20px 16px;
+    background:#faf5ec;
+    border:1px solid var(--rule);
+  }
+  figure.sample p{margin:0 0 .5em;font-size:.94rem;line-height:1.55}
+  figure.sample .sample-total{font-weight:700;margin-bottom:.7em}
+  figure.sample .sample-head{color:var(--muted);font-size:.83rem;letter-spacing:.06em}
+  figure.sample .sample-priority{
+    margin:1em 0 0;padding-left:12px;border-left:3px solid var(--accent);
+  }
+  figure.sample figcaption{
+    font-style:italic;font-size:.9rem;line-height:1.5;color:var(--muted);
+    margin-top:14px;padding-top:10px;border-top:1px solid var(--rule);
+  }
+
+  /* ---------- references ---------- */
+  p.ref{
+    margin:0 0 .95em;
+    padding-left:2.2em;
+    text-indent:-2.2em;
+    font-size:.96rem;
+    line-height:1.55;
+    word-break:break-word;
+  }
+
+  /* ---------- pager ---------- */
+  .pager{
+    left:0;right:0;bottom:0;z-index:30;
+    background:rgba(244,239,230,.95);
+    -webkit-backdrop-filter:blur(8px);
+    backdrop-filter:blur(8px);
+    border-top:1px solid var(--rule);
+    padding:9px 16px calc(9px + env(safe-area-inset-bottom));
+  }
+  .pager-inner{
+    max-width:var(--measure);margin:0 auto;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+  }
+  .pager-btn{
+    font:inherit;font-size:.94rem;line-height:1.2;
+    padding:9px 18px;
+    background:var(--page-bg);color:var(--ink);
+    border:1px solid #cdc1ab;border-radius:2px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .pager-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+  .pager-btn:disabled{opacity:.35;cursor:default}
+  .pager-status{
+    font-size:.9rem;color:var(--muted);
+    font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+
+  /* ---------- fallback when JS is off ---------- */
+  body:not(.paged) .source{max-width:var(--measure);margin:0 auto;padding:0 20px;display:block}
+
+  @media (max-width:560px){
+    .stage{padding:14px 12px 0}
+    .page{padding:26px 20px 30px}
+    h2{font-size:1.18rem}
+    h3{font-size:1rem}
+    .topbar-inner{padding:10px 14px}
+    .download{width:100%;text-align:center}
+    .pager-inner{gap:8px}
+    .pager-btn{flex:1 1 0;padding:11px 10px;text-align:center}
+    .pager-status{flex:0 0 auto;font-size:.82rem;order:0}
+    p.ref{padding-left:1.4em;text-indent:-1.4em}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <span class="topbar-title">EDS457 Reflective Report</span>
+    <button type="button" id="download" class="download">Download original Word</button>
+  </div>
+</header>
+
+<main class="stage">
+  <div id="pages" class="pages"></div>
+
+  <div id="source" class="source">
+<h1 class="doc-title"><strong>EDS457 Reflective Report</strong></h1>
+    <p class="subtitle">Paper, Please: An Academic Writing Assistant for MSc Digital Education Students at XJTLU</p>
+    <p class="byline">Group 1 — Zeyu Tian, Yahan Yu, Wenling Lu</p>
+    <h2><strong>Section 1: Project Documentation</strong></h2>
+    <h3><strong>1.1 Project Title</strong></h3>
+    <p><em>Paper, Please: An Academic Writing Assistant for MSc Digital Education Students at XJTLU</em></p>
+    <h3><strong>1.2 Problem and Context</strong></h3>
+    <p>Spending six hours on a semester paper and receiving a 65% grade and two sentences of feedback is demoralising, and it leaves Digital Education master’s students unable to tell a good draft from a submittable manuscript. This is the problem our group identifies: the first stage of the journey — from a course assignment to a journal article — is the most discouraging. Most students do not know what to revise, whether their topic fits a specific journal, or what that journal expects. Feedback arrives late and generic, and when the course ends, nothing is left to help them act on it.</p>
+    <p>Our target users are XJTLU MSc Digital Education students who have just finished a course paper and are unsure whether to pursue publication. These students are competent writers who want to improve, but they have not been given a map of the step-by-step path from a graded assignment to a publishable article. We chose this problem because it sits at the intersection of pedagogical need and digital opportunity: the problem is meaningful (it affects every student who writes), researchable (it draws on established literature about feedback and scaffolding), and addressable by a browser-based artifact. As a team of three, we wanted to build one concrete tool that walks with the student along that path regardless of background or confidence.</p>
+    <h3><strong>1.3 Project Goals</strong></h3>
+    <p>Our project aimed to build a working browser prototype that supports students at the three decision points between a graded assignment and a journal submission. First, it accepts an assignment brief and a draft and returns criterion-by-criterion feedback on which requirement is met and where to revise. Second, it recommends a ranked list of journals with reasons, based on the student’s topic. Third, it provides comments on argument, structure and evidence, plus the chosen journal’s formatting checklist. The tool stays advisory throughout: it pre-screens rather than grades, and the final margin of decision remains with the student.</p>
+    <h3><strong>1.4 Final Artifact</strong></h3>
+    <p>Our final artifact is “Paper, Please”, a single-page bilingual web application deployed on GitHub Pages at https://zeyu-ttt.github.io/Papar-Please-final/. Students begin on a 3D keyboard homepage and choose one of three entry points. Assignment Feedback accepts an assessment brief and a student draft and returns criterion-by-criterion judgements, locations of supporting evidence in the student’s own text, and a concrete edit to make next. Venue Matching accepts an abstract and keywords and produces a short ranked list of suitable journals with reasons and a verification list. Writing Guidance accepts a revised manuscript and returns comments on argument, structure and evidence together with a format checklist. All output is labelled as a pre-screen rather than a grade, and every judgement points to a line in the student’s own writing. The artifact runs entirely in the browser, requires no installation, and switches between English and Chinese.</p>
+    <h2><strong>Section 2: Individual Reflection</strong></h2>
+    <h3><strong>2.1 STEAM Integration and Conceptual Understanding</strong></h3>
+    <p>“Paper, Please” integrates the science, technology and art strands of STEAM, and the integration is where the project’s logic lies rather than a checklist of disciplines. The science strand is learning science: the design is built on Vygotsky’s (1978) zone of proximal development (ZPD), the gap between what a learner can do alone and what they can achieve with guidance. The tool is designed to intervene at precisely the points where students get stuck — after a draft is produced, when a topic must be matched to a journal, and just before submission — and it is structured as scaffolding: it supplies criteria, evidence pointers and a next edit, but never writes the paper for the student. Support fades as the student revises, and the decision remains theirs; this is why every output is labelled “a pre-screen, not a grade”. The technology strand is what makes this support reachable: because the application is a browser page with no installation, a bilingual switch and a 3D keyboard, students can use it on any device at the moment of writing rather than waiting for office hours. The art strand is not decoration: the paper-toned palette, serif typography and keycap interaction were chosen to make a blank page feel like a desk and to lower the anxiety that often blocks the first draft, so the aesthetic decisions are motivated by the same educational aim as the feedback logic.</p>
+    <p>The three strands interacted in the development process rather than sitting side by side. The learning-science rationale edited what the technology should do: because scaffolding means helping only at a point of stuckness, the feedback screen was constrained to criterion judgements anchored in the student’s own text, while the journal screen was constrained to ranked lists with reasons and a verify-yourself list. The technology, in turn, shaped the science: the browser-based “pre-screen” format pushed us to build rule-based outputs that are transparent and visible, rather than opaque scores, and to state the tool’s limits on the screen. The art decisions then shaped how students encounter both: if the interface had felt like a grading machine, the same feedback would likely have triggered defensiveness instead of revision, whereas a desk-like surface suggests a collaborator rather than an examiner. This is why the group’s final presentation presents S/T/A as three strands that are coupled at every decision — a theory-driven design choice, a delivery mechanism, and an interface that makes the support feel safe to approach. It is also why we did not treat integration as a matter of adding more disciplines for their own sake: the quality of the connections between strands mattered more than their number.</p>
+    <h3><strong>2.2 Individual Contribution</strong></h3>
+    <p class="ai-note"><em>[AI-Assisted Drafting: WorkBuddy, Tencent, 2026]</em></p>
+    <p>My contribution to the group was primarily collaborative. I took part in the meetings that fixed the project's overall direction, and I proposed the minimal academic visual style, with serif type, a paper palette and restrained accent colours, as the treatment for all three sub-pages. I also pushed a change to the landing page. As first built, it opened straight into a task form, and a user arriving for the first time could not tell what the tool was for or where to begin; I argued for making the three entry points visible on arrival, which became the 3D keyboard with the three sub-page labels beneath it. Alongside this I helped align the STEAM framing (Science as Vygotsky's zone of proximal development, Technology as the no-install bilingual browser delivery, Art as the paper-and-keycap aesthetic) and presented the STEAM integration and process sections at the showcase.</p>
+    <p>The sub-page I owned end to end is Assignment Feedback, the first of the three entries. It takes an assignment brief or handbook and a student's own draft, checks the draft against each requirement, and returns which requirements are not met, where the relevant evidence sits in the text, and a concrete revision suggestion. I built the interface, the bilingual layer and the diagnostic logic myself; how that logic changed across the project is traced in Section 2.3.</p>
+    <h3><strong>2.3 Evidence of Learning and Contribution</strong></h3>
+    <p class="ai-note"><em>[AI-Assisted Drafting: WorkBuddy, Tencent, 2026]</em></p>
+    <p>The Assignment Feedback sub-page supplies three kinds of learning evidence, each recorded below. The first is a change of form: it began as a minimal academic page, with a cream background, deep-brown text, numbered sections 01 to 05 and no cards or shadows, verified at localhost:8788. The second is the arrival of interactivity: clicking “Run the diagnosis” opens a table with four checkpoint rows, a weighted estimate and three priority suggestions, which forced me to decide what a student should be shown and in what order. The third is a change of logic, as the page stopped applying a fixed rule set and started reasoning from the brief's own rubric. Figure 1 shows the final output.</p>
+    <p>I then made it bilingual, defaulting to Chinese and storing the language choice under the <em>feedback-lang</em> key, structured as 01 input / 02 checkpoints / 03 output / 04 sample diagnosis. After fixing a missing C5 in-text citation item, the worked example scored 84/100. I also established a three-level emphasis system using a single accent colour (#b47342) and added score-difference display and cross-language persistence of checkbox state.</p>
+    <p>In the final round I moved to a rubric-driven design: each rubric line is mapped to a checkpoint by keyword, weights can override the defaults and the total updates accordingly; suggestions are fixed at three to five, with unmet high-weight items added and tagged “reinforce”; the total is renamed “checkpoint total (not a course grade)” with a permanent disclaimer; and unmapped lines go to a manual-confirmation list. This history shows that my contribution was not a single static page but an iterative design driven by testing each version in the browser and by feedback.</p>
+    <figure class="sample">
+      <p class="sample-total"><strong>Checkpoint total (not a grade): 84/100</strong></p>
+      <p class="sample-head">Criterion | Estimate | Evidence</p>
+      <p>C1 · 15%&nbsp; The introduction states a research question. — <em>Met.</em> Look in §1, final paragraph.</p>
+      <p>C2 · 20% [Key]&nbsp; The literature review names what is not yet known. — <em>Partly met.</em> Look in §2, closing paragraph.</p>
+      <p>C3 · 20% [Key]&nbsp; The method states how participants were selected and how the data were analysed. — <em>Not met.</em> Look in §3.1 and §3.2.</p>
+      <p class="sample-priority">Top priority: Complete sampling and analysis — one sentence on how participants were selected, one on how the data were coded or analysed (20% at stake).</p>
+      <figcaption><em>Figure 1. Sample output from the Assignment Feedback component (English interface rendering).</em></figcaption>
+    </figure>
+    <p>Taken together, this history and the sample output show what I learned as a designer. The interface had to change three times before the output became readable, which taught me that a diagnostic is judged by what a student can act on, not by how much it checks. I also learned to make the tool's limits visible rather than guess beyond them, the principle behind the naming, the disclaimer and the manual-confirmation route detailed above.</p>
+    <h3><strong>2.4 Engagement with Literature</strong></h3>
+    <p>The design of Paper, Please drew on four strands of literature, each of which changed a specific decision. The first is learning theory. Vygotsky’s (1978) zone of proximal development (ZPD) — the distance between what a learner can do alone and with guidance — supplied the premise that support is only useful where a student is stuck. Wood, Bruner, and Ross (1976) made this operational: effective tutoring reduces the degrees of freedom at the moment of difficulty and then withdraws, rather than doing the task for the learner. We therefore designed the tool not to write the paper, but to reduce uncertainty at the points where students were most likely to get stuck, with support fading as the student revises. What the literature does not settle is how a digital scaffold should signal its own withdrawal, so we labelled every output “a pre-screen, not a grade”.</p>
+    <p>The second strand concerns STEAM. Perignat and Katz-Buonincontro (2019) reviewed 44 articles and found that STEAM is operationalised in widely divergent ways and that the quality of integration matters more than the number of disciplines included. This legitimised our choice to integrate only science, technology and art: we could not meaningfully claim that engineering or mathematics were doing work in a browser-based writing assistant. The review also noted a lack of reported learning outcomes for creativity and problem-solving — a gap we could not close within the module, which is why our future work centres on a real-user pilot.</p>
+    <p>The third strand is automated writing feedback. Liu (2024) synthesised 68 studies and found that automated writing evaluation feedback has, on balance, positive but mixed effects, that its accuracy is often inconclusive, and that students frequently prefer human feedback to automated scores. We therefore avoided numeric grades and returned criterion-by-criterion judgements tied to the student’s own text, written in an explanatory register with a verify-it-yourself list, so the tool reads as a guide working alongside the student rather than as an examiner.</p>
+    <p>The fourth strand is AI-assisted programming and vibe coding. Geng et al. (2026) found that students building a web app with Replit mostly prompted the AI to test and debug, and rarely read or edited the code; Wang et al. (2026) reported that generative AI sped up repetitive development but did not by itself strengthen learning, while design, testing and code review grew more relevant. These studies warned that we could build a working artifact without understanding it, so we read and edited the code, tested each page in the browser, and wrote prompts naming the precise feature and behaviour required. Across all four strands, the synthesis is that support works when it arrives at the point of difficulty, declares its limits and then recedes.</p>
+    <h3><strong>2.5 Feedback and Iterative Improvement</strong></h3>
+    <p class="ai-note"><em>[AI-Assisted Drafting: WorkBuddy, Tencent, 2026]</em></p>
+    <p>The feedback used to refine the design came from three sources: our own consistency checks, our review of the deployed site, and the internal review between group members. We collected these data by re-reading both language versions of the interface side by side, comparing the three entry labels (Assignment Feedback, Venue Matching and Writing Guidance) for consistency, and walking through every deployed link from the home keyboard.</p>
+    <p>Two patterns emerged. First, the entry points were labelled inconsistently across the interface: the same function was described one way on the homepage and another way inside its page, and the two language versions did not always match. Second, the sub-page navigation was fragile: opening a sub-page directly from its URL returned a 404, because the interface assumed the user always started at the home keyboard. Both mattered because they would have confused a first-time user precisely at the point of entry.</p>
+    <p>We therefore made two changes. We standardised the three entry labels so the homepage, the sub-page and the English and Chinese versions all referred to the same function with the same name. We also changed the demonstration flow rather than only the code: every walkthrough now starts at the home keyboard and reaches the sub-pages through the keys, and we keep a recorded walkthrough as a backup so the demo never depends on a direct URL. We re-checked by walking the site again from the home keyboard and confirming each entry reached its page.</p>
+    <p>A limitation is that these checks were our own review, not an evaluation with real users; at the time of writing no external user or usability test had been run. This means the data confirm internal consistency and navigation robustness, but they cannot tell us whether students actually understand or act on the feedback. Our response was to keep the tool advisory throughout and to design a real-user pilot as the next step, so that usability evidence can guide the next iteration rather than our own judgement alone.</p>
+    <h3><strong>2.6 Project Outcome and Learning</strong></h3>
+    <p><strong>LO A (critical analysis and synthesis of STEAM foundations).</strong> Building the tool required me to synthesise learning science, technology and art into one coherent design rather than simply listing three disciplines: the paper palette and keycap interaction are a pedagogical decision grounded in Vygotsky’s ZPD, not decoration. In doing so I drew on the theoretical foundations and pedagogical principles of STEAM to address a 21st-century learning problem — helping a student move from a graded draft towards a submittable paper (see Section 2.1).</p>
+    <p><strong>LO B (RLPBL, student-centred design).</strong> Working from a real student’s assignment brief and draft, rather than a textbook case, forced me to keep the feedback anchored in the student’s own text and to design for the point of stuckness, not for an abstract rubric.</p>
+    <p><strong>LO C (digital technologies &amp; maker pedagogies).</strong> Delivering a working bilingual artifact that runs entirely in the browser, with no installation and no server, taught me to justify a technology choice pedagogically rather than by convenience, and to test it as a real page rather than as code.</p>
+    <p><strong>LO D (digital data &amp; evidence-based decisions).</strong> I learned to distinguish evidence from impression: our checks were internal reviews rather than user data, so I could not claim usability. That distinction is what pushes me to seek real-user evidence next.</p>
+    <p><strong>Overall.</strong> I learned that a scaffold is most valuable when it is timely, transparent and withdrawn, and that honest acknowledgement of what a prototype has not yet tested is part of good design rather than a weakness.</p>
+    <h3><strong>2.7 AI Use Statement</strong></h3>
+    <p>Doubao was used only to clarify the brief, summarise its requirements and flag likely omissions before I began writing. Trae supported the build of the Assignment Feedback page, suggesting initial code structure, explaining errors and offering interface options, all of which I tested in the browser before adopting. WorkBuddy assisted the drafting of this report and helped check APA formatting, while ChatGPT was used at the final stage to review requirement coverage. These tools did not generate my arguments, the reflective content or the reference list, and did not replace my judgement about the teaching design. Rejected options are discussed in Sections 2.3 and 2.5, and drafting assistance is labelled in the text.</p>
+    <h2><strong>Section 3: Future Development</strong></h2>
+    <p>Several next steps follow from what we learned. First, the project has not yet been evaluated with real users. The most urgent change is therefore to run the pilot we designed in our proposal: recruiting five to six MSc Digital Education students who have recently finished a course paper, asking them to think aloud while using the three steps on their own work, and recording completion without help, time on task, blocking problems, a System Usability Scale score and two open questions on whether the feedback was usable and whether they would return. Second, the three steps could be enlarged: finer-grained feedback, a larger journal database, more format templates and a word-limit checker. Third, digital data could be used more directly: with consent, anonymous usage records could show where people drop out and which output they act on, so that evidence guides revision rather than our own checks alone. Fourth, greater impact may depend on institutional embedding: a short guide for a new cohort and cooperation with the Digital Education programme. None of these steps would change the project’s core stance — the tool stays a scaffold, never an author.</p>
+    <h2><strong>References</strong></h2>
+    <p class="ref">Geng, F., Shah, A., Li, H., Mulla, N., Swanson, S., Soosai Raj, G., Zingaro, D., &amp; Porter, L. (2026). Exploring student–AI interactions in vibe coding. <em>Proceedings of the 28th Australasian Computing Education Conference (ACE ’26)</em>, 45–54. https://doi.org/10.1145/3786228.3786236</p>
+    <p class="ref">Liu, W. (2024). A systematic review of automated writing evaluation feedback: Validity, effects and students’ engagement. <em>Language Teaching Research Quarterly, 45</em>, 86–105. https://doi.org/10.32038/ltrq.2024.45.05</p>
+    <p class="ref">Perignat, E., &amp; Katz-Buonincontro, J. (2019). STEAM in practice and research: An integrative literature review. <em>Thinking Skills and Creativity, 31</em>, 31–43. https://doi.org/10.1016/j.tsc.2018.10.002</p>
+    <p class="ref">Vygotsky, L. S. (1978). <em>Mind in society: The development of higher psychological processes</em>. Harvard University Press.</p>
+    <p class="ref">Wang, Y., Beigi Rizi, M., Khashei, F., &amp; Rubin, J. (2026). From specifications to implementation in the Gen-AI era: Lessons from a project-based software engineering course. <em>Proceedings of the ACM on Software Engineering, 3</em>(FSE), Article FSE064. https://doi.org/10.1145/3797092</p>
+    <p class="ref">Wood, D., Bruner, J. S., &amp; Ross, G. (1976). The role of tutoring in problem solving. <em>Journal of Child Psychology and Psychiatry, 17</em>(2), 89–100. https://doi.org/10.1111/j.1469-7610.1976.tb00381.x</p>
+      </div>
+</main>
+
+<nav class="pager" id="pager" aria-label="Pagination">
+  <div class="pager-inner">
+    <button type="button" class="pager-btn" id="prev">Previous</button>
+    <span class="pager-status" id="status" aria-live="polite">Page 1 of 1</span>
+    <button type="button" class="pager-btn" id="next">Next</button>
+  </div>
+</nav>
+
+<script>
+(function () {
+  "use strict";
+
+  /* Original .docx, embedded byte-for-byte as Base64. */
+  var DOCX_BASE64 = "UEsDBBQAAAgAACirkl0AAAAAAAAAAAAAAAAFAAAAd29yZC9QSwMEFAAACAgAKKuSXTwSCgATJwAAu8wAABEAAAB3b3JkL2RvY3VtZW50LnhtbO19y3IbSXb23k+RIcd4pAgAJECQoih3O6jrcEaa1i+qpz3j8CJRlQCyWVVZXVlFCB1e9DvYG0fYaz+C936UfpL/3DKrAEISOM2WRA3G4xEB1CVv55zv3P/xn97mmbo0lbeu+OrOcLB/R5kicaktZl/d+fbNs/7xHeVrXaQ6c4X56s7S+Dv/9PXf/ePiJHVJk5uiVvCEwp8svrozr+vyZG/PJ3OTaz9wpSngt6mrcl3Dx2q2t3BVWlYuMd7DC/Jsb7S/f7SXa1vcCY8Zjq88KLdJ5byb1oPE5XtuOrWJoUfB7cN9+ivPwgPyZJuB5Lq6aMo+PK/UtZ3YzNZLGswdlScnZ7PCVXqSwXxhPHe+htlOXLrEf0sF35yUutJn6Vd39vk/I7qkfFXRP+f1MjNqcXKpM7ni4M4e/nJhTPlH87YOvw3br1/Ywvi1732pE1gl+HZiYOwwGNic8OG0qZ1cIN/raW2qr+4ctx+uXpNZ3MOD4YjfYIsUvzTTWn6v7GxOf9PPrqnxhheXWZwN/1DxTBOXuSoO+mh4PNRhRlURvh+PZTY/Xv3msV/9bk8evRcXs+q8rnrmihrv0D6x9qs7zw3spNU47vlp4Ve/MdrXp97qlS8T336kIUzWlvydM+qMfr870sVJ/fXTJ+fjw/vqtZlmJqntpYE/S1fVeFHNl/KU3nl+Drrn56/b9vE7t32bnd60oUeT+6Pj/U+yLe8YR3cbRsP1bXilS1P11KsM3mFO1GmhThOdGmAe6rvK1rikp8B2kJnVCtZSvTxP1BM7s7XO1NO0SYARuEKd101qcEK6Vv/8+zcvvt1+G8e/fBuP/ta28Qo1Pa9cU6qh+vmn/1B/MctGvbG66Kk/67ku1J+bnvrOFBku7Itm+505/ACDHn9EBj38ZXt8lSkPt2PK7aIfjK4yYP7uNjDg0fH6kTlHtgukOzxRryr3PXxSTwScEE1vf06OPnBOhjd0TkbHW52U0Q2flNHf2EkZr5+U4WAYj8gbW2dm+6Nx/5cz99EXJaTt+zbkHdx+tL4hn15oH+9I/gsn+RGSPChzuQI1Vj2GYcI+bn9ATm+A8Pe3UMoeHH1oi+Hvqa18/YJuGB+/TxvT+H+fHvW141jZpYMrIhxUdLQ5KG/fqrlrKq+ArLXyJjceVk2VyChoAyuTGHuJ12p1dPgbNauAYdAv9cLBDbC9RQIE6aZqakw60cmFsl4BUwGdPrNoeOjR5bZWwHYu4dKrDCXX+Naff/pPr3zgLU2BJgFVO1WbLIO3z5xLVVrBtqpp5XIcbjPJbV3TdbkuGp9UtqwH6s0cRgD/redGlXIYYZIwdgS7Fp9vp9b4E7qCNhmtLjODs8CvvoerC7MkVCzvSnCVYOLAHmcFGWJgZJqvhLnoqrYJDAPvkDfnDh6bWo936hmsw0C9dPQmmWHqVOFqdVG4hVrMNT2xMpfWmx58NvCMCh9k4X9dCSx6apHlKl+aBIafhHf3FB4Auh//J4zIvIXraj9Qz8K26KqyuP6ZrnkHZ6YwlU14f+CNBY1bZgonxPdwgHPcfJgT0ggOcW6yEi+EVQG5Drtn68H29P1oR9+/Pn1/A4e91tXM1KrxBqhbV4Yl9TskejyTizlsMFCp+r6Bozq1hfVzk7bnv2UM+Mim8A38Ew+rUyVc1cBlzSSz/GwkRwN3xlfgjWgJNDVS0QJwB44QX7zQTFY2B6q9BCqYNHiogRBpSEgsEwOndAbHGNlVrstAscA/yv5k2cd/YZD1PNAt8av0Ct3SAP2cWIfQ7gB0XZXMHYy1RgYSOMfEJBpWERmYtwx68I22wHGLLgSjKE2qZ24Gs85UYfCVsEiprLQr0UTVFLZenqywJXhPbnQBx3faZOouvENPp0i3ylyaahlWjZcHl8rf6wGT8EZXCY8e7wGuuCAWDtxb08Tg/RkurK5xg/QEoErLn3FkPoEXuQylwD1mADpN4cGeHjpZwhpNKreA09OfAFhMaZWmQPEDgIjwY210zotfGeRXhnYProPlnTQ2S2E4uM9FUsFGw7cuY/600NkFbLeFLeKN4wmiwXvGV9D2VWamqzSDAeFbcNjIvWGYQA3w1Cly8cRcg/E83iHPLxx5HkRl87nTmd/+aDzdyaSPI5NK2R9t8y6n0GrhqgtcdGE5eGHt6mVpmCP4hvhnBx0KEybuA2AzsehRU6Wz+OPE1AtDEuIq9ydOF0ESIUjvSUw9w4XvIZvXSWJKfEnRvXNSWTOV+xmGMj4GDlt4lZAcgwehFIofWp4Lfy/mNkHG9kNjK0OPJO5fB/hVmRYBDtS5ATaX0ngAg7s8R0AGr650cUHcHeQzcEaZiXDUCjbQFYDbmGe7ostjCV8TlCSIXPHDUdQCM/WK31GzKlDNyKDXg3urJmEhAqM0l8x3e6rMGoa5JDGLMA56B7v+yJyQzE1ygWMlGMBiAGTUEmaSwjwdiDjYQ9fMQAupT3g8pg9AHvbPw1wFBMNO0FZ6FlUM23EDcxipJfkbDwGsrbbFVRFzDVnxbCcrvnBZMQZyx/NzKqhm67MxHO6ExccRFkzgAXYir/z5p/9asWD+/NN/91AhhrXLTL9EBR5jC4pZAzcuzETpsgxqCPCHMnNLZorPbf27ZqJewR0kSjCCwZ/s7f1olk2/rusBoPZ5MxlYtwcv1FWf39enIe0NWgPoxBD3QVFz8ERdmOXEAWpVc5cbGg4yK2CQqFMgHA54GZTrGjgfi6sB2VxFyLTK+ooMAhh8RQYF5Ly1LPq+SWckd4CLZo6XhdC1iFc8yIHBg3pzRXS4BXwH7E7UhRbcm9SSWpXrC9DS4IqB+pMpQA18qeuEzAfd2UxApOCG4kNgxTCexNMHkESgkBqyccxhPOuizjeWbT0bZZ4MCrQmNI7wnrPgCabt541NNc4tjkaEbdqxHq0u5DVEIizAjNVgGpUWKdiVgKcZaIJNXTZ0mjM9MVlG6AQV0ij2VqSeQJievApVwriNAe6QQotc412btuAFYBEcCaoC7R0PIoCRbBluFQDWCzDFg9YNv4HIzjJaUx6JhznCxFqo9RRIENROtvnOUfhdQzcbfiii56YcxuP9ncv4U7qMRyfqrEgtUAxy6BDCcw2X8fBgh8y+pJNyBZmNBkN1/ubp6Us4KLUB3kfnRjxJyLXx4HxbpKaiMElY7O3PzuEOuf36yG0DRiNTKW6lYY0RBsg6ZG2SeQEvmS3FoozOERD6KaESOgatvmc758H6oC+zKRWNCiTtMjTAgiw0fk2KRilMqqKFIZS4W55looxI3s7ODl0V5CHjn9hqCwooADX8HQ0X5Pz403Lman+xpNffHT64f3xP/ShYD0b21uZwYFOQ3JkrSWjf/curJ/d69LiZLqMAJQeO5vfCsBMYderIKmrEPqDFFo4/aYBV8EyGGjPBNR0VmzxwOFY2s5Ct+tLgo0jBBk0ZZT6tHmMIXs5oXkHPAXwAHIoOLTru0erBpnFEammPvUZaHFQ5+gwm6ItDcJCueMh4I7/nK5DGOrYXfgn7CK1v8RVBo46hmuwDCFZpgwXY6l4LwWgy5O8gLIhQlMApexIKxE9iRee5kzMD4xy6ZgJ1znBYTdHggEPo2qkZMXbsEFfsDuSy8w/ZiUAndSnIbQP2A3LpYj9yuAXQB6QjW9rSSXtC6UAg4vb8JgHxCIfZM3ASPRc4zK4qZH1r3Vekp9A5uor0OuoUIz5Z2I6u02sPDR5McZQQz17iubeJCca63BEBAGEIIF2h0YXm73A7OOicPdMRtXbmjosE6+6YHZy0m9mvHR75UmemroHDeNQGVL0sHaxoOV8GpSMByqOjohmYLPD0iyUrKDIw+wwUEF6gqTEZ8BX6Gk4F+1Dgyswt2EsLX7y1pl6ywdIBxRRwv0sufMfJTAQEo3J8h/HwTw2EE84QO8dyV9tLjb6UCdOo1zkqWeKsQ6XY5uFcRgMjsb5rYO6jnTT89aXhm2ijDoItnDrYXVG5usJBsjVWCMNbNqV6YHJ4IvBfJoogpPpBflVyQFglN63UWGEhQFZZCtKlZRAdHkvuSE9OfvzkCpATJJmIt5IajnIBRKfvrR5A0V4XGvXmAudrRfxsMkEAvQC9Ve0ybLY0LOY2M21MBjKid76mYy54t2lg2V+SJzubqo5ZOq5Oj4YDbwIqnQNHSbuI5aSrIotbFBh4y74R7IjaXzbkhG186+aomszIXSwJPDMLpHk8HUA+VXBRgJCxwMN7KyfBlfqHBkcD6xYkkENzes1LhKKfYZDNLVstePQ4tpaPttymRukt85y7RcvKMSmpwZOqJq6eg9ydtj7vqUbWrFPYeYBAwhNRYNHpQWRSmF7Lt+L5WNCxw+szcejXwAJmBs9AaqYGyBIhivckhQy8AA4biVsSRoRQyFSC/LdP7/UNj8Y38BxPFh0gUxCuKBmAWlcwYKHMW53D4Ko2QghlMyExjAxi3wVZHUt0sUs8c/jg1fnem71TZrxdko6bCGtWkkGnFoEfsQEBHHyTq5b9tKL4BQGTQAUWwTDOK7N0Ww7HURfW52JpKzoLX3fFvolSn+ST11NyIYGsrxxsxECdEdrQGUgcnOoCuI1NSXzWsJj1CqimtUW/jUEBjOEAtKEI1TqAOcAlWxGVehgJk8UPgBIsyD8JyADaLFi5b41EYcH4JWh2c4ThdSFPLJp8AtuzvRC7vzMHfOHmgFHXYoTRpJUFLH8tm9HxL0c6v3BnN23gsT6ePjj+JFvz3ljydlzdrRlesen9y+lZn4PFgZCfILAlDe07V108atIUJOkblJloMB/tj47+dfv9erBDpr8+Mn25RBYdqYnibIMgJHBVVjbXlc2WHZEK4glkCuIMVIuqOmC33BjcfRGFU/tWcJOYZn4LUAQEGyiWIEkqlgos2s7wktJ5uR6kM9lLdMhKAOFPyicy9h5juqjSkcxkFV70PfHdREyIfh7AU7g+APl6QWUi0UdwG2UZjkrkeTMhJ6LHOZLMFBCH5iNdzExYpIwtj6QZUjgca3dkE6KYCkyBhvtoIHCUUMyiKaTWoDgiPgweNAzO5LDcoPm2umJtc0IUmchrDIJu4TwaeXCXSFuu2ugRckg+xPFXswaGgL8DWrAUWxd0ka73MSBNdnHBSNBUw5EqqB3kjCy7zs0YV7G6amzTQGFfGAzgs+TwcnAqUG8hE8UZqRW4oBkiH3wG23qnFQKzmbp7LooMzCwY1uDwvM+ehmymtSLyBheuL4aMjgEj2DsCyuqh7z/cwcYD2JS+GAeibn5PXJMEAeWY8qDtmoE66G4+wB7ZK9C3Fom+lj9slwTxkXTzeHjPEM3C9hrWqQzbmTY45nsdEhWo2xKVJd4B2074fFP4GAwTWEk6QQ664sb/LWu9YiEiczUfTXHvz9C2CHqFXg0h6634q69EmLFBCflHbupex2hemcxcYrh1tJ1SbLPw841e/qCKBW2LgubOxBK+oh3yGrWkl+mlBI3ThKyeFc6j3YvN9fkS1fGHpIGSAOGvmeciF6+c9115QhkWFbyIjAfRuTg4uAaJ7cKBv3TN4UA9DWcbCPVFcOiErLRr6xHjG8Clv2ifP3/9AD6Yqj4l6S4/oL0Lz+bHUx920dwfSXhuCluLAjW66Vg6AgJlr250rLahxCLTEldhrDaASLdgYyVLWfJWCQDHLEPAz+QIBKirg9VqXW/AIfRCIBaIL513Ukh6gAExW6hqzcxseELIHsDb/hBxwP4h8YvCqURjmBoslJ/rFJBkTyLN2NyH4XTZHITayfH942NxKlMAd8gGFGyNM4iOp0tKB0oymxBA//mn/3rdFF0ZaT1alFGboJQbCn6jSU0xnZFAApvlKxqRVguDZw9xDMjXPOT58RaAQucqtNC18tsHqA+LitI0Jx0CrZapCR7p4PgUt8GEAS1DXit+a9y5SkzpGFi+vmck0Hst2MbzUbuSVAE4JktOL2W9Ea3ksHZsBgcQX+F02JBPShKmdbEZHvCUoKaqgU8JhvDPMCxvSEMMjje057K9/Rrw4NmOifzqTARLiNHawrxIwaouzZ2vz9grkWOaMVJ5QJFItVPdZOQLg1MqUYZyTOBki4oLyjlcPjNiWFcNBgvRLyu7/2mF6LZsNjhP+jirjzv+m9tRNB301qI6gL3aAoMh9tT+qMPJPH5xECIl4O8xepHKrMMSB+qU4lGAXTDfoCgS+OvxITyzjwxdJVZ8N7Y2OasjmGKEjPEtP46caKk6Hu8N9/ejwaebP6mZb/YzNDYok5dz7THOYgmQJVeN55dz8PmqqUnd/fvJ+P7BeHQvJFaiZMEX9lM7nYKgQVCaWl+CZsQx4qji9OPRLbFCoK8DdqXlmbi37OrbnosB2NxxsV8dCp0VHUHDOapnKneXIQCKhdOq1+9EQA/9JLHb6BcjkUh3dYT7ZBni5Hsi4DnWBm2qFRvXTGCOPqrZtcPE46ZMKe4Ozifcj2d1+bALAMg+wIKXzFUIFOD9U3sZ8FNTYIraHF7b55cTTXk51fQ2PZuxJ7wytiAoAbDlYWcUMDc48zrnqzpT45/vctCTpJhT7NM9BD6C34Aacl1QqoP1SYbJg9VDejOMjZeMXZMzx2uH0fw661OaMDrj21QA8vvC/9eYeBZAAjpU16zhaFrlQQl9I+UJrqRYMk2shU3iwZMrO4xBO7i6iHFxk6Xc51qEPY0fLg0c/hpUPfrlVP3u0kgtUY+PrxL1+HhL79YnJOL3mw82E/Vwnagfv+OM8uE8Ebmx/Z79qjUnb2jPPsvahXGpOnaeFcPDgytbF6ON/k09DWrQv0Vj0PZ7dgMFJr9kOvtr6GozQHw8VP/3v2p4+BtFKiQQHcUXS2USll+x6IX6oQnGZ4yq+fxB/RXe8tKsaaK3aKvUC/RcgCj7v/8Z9kKwFJANhddeQ4bdQC7Gjra2oq0R0tZo/zfqX/5glv/KFNYpDYNeHbNQCM4kplziq5eGS1PdXjp7pas6w2i6L4LcRj2VZM5z3MH1Ce4Gwr13BLcVwR1sIDg4g3OXBmGGjs6Sqk7ZUtNMKPnGYDak6FTsCwXVQteaf9bAapfepLeWHP/IXugvgRYPBkPaJfxrdA0i/HWr2n5hVMgmtA+fqzeujL6Nk1t7uB47NEvWhs2dwVHNRE+lL/6DKkiEgpsYrvV+NtLjihPFBlaSODTdYOyb8BR1F/mVpiqYF+be9id6fAPlHK/jE9/6EI8nh4dHB5/kEL+XWbbjen9d/uDJGqhztleLRTy6vzY5X7GqoiND2d1Qj6FNHKgMOkKw3N81GNYNhE7vDMhre33Vlw40V8TyIT2OlQxGymDO9SvHAE2XjNbPJGVYyohI1q84Y1fzdTATS+JY2c5rc6rgMXUSFCYPl7jPyuhUUw4S+4hr3aD1N5ccFN0N5IIBU2oXmTTXHMecr4w5oZzdClfg6PMmwSBRCXWLHpgwm5CFGaJdfxuzmkLA6kpxsAYjLydm6Xi5xOcDYqHAxBUDP82trGRBsaY98bMHg3Jc6E3G4wpWBs28tbaU3zNxl9dxw6wEDu1izb7AWLMxFsDRUpaH3BYvooq9/TnZ1Ub+SJFL4rBxU7VSq0KllVkgZKLwmk4pitZeItFKmMNOTDEGqbZluUPS31oMUwx84izAwV9ZOYKQoLCumqpZbV1Bolsrgh4jMVohV8Pk1q8W3MRxUwZw4w3WJ+b44Za1U7GGJrkYqO+cA8T5qGoKXE583WsM2sVpHd3jYA4Sa640IUn5RBkqdYwetLqRCI7KcAkwdmnOQExxaXn4I8V6zuuVBNCfbpMmq6OkLGiiVBF5NXs2dTELQvIwOF6E14uqP+PFLA7b6hkh24KSMKQIc5szIDWqnQxcNbC2FYiJol6GwW6usEFAnErES0YsPCNW3QipLm0hClIINlaigIGHrJCOWS91hs143tR1Rt5lFLo6VqQOKd8hrguni57aWkqGyRpi3A0mj5q2ZMVKLYsP1a/Ynvk93jG/j5TzwHGJUk0Dw/sN5g5QUstAvQIdAU4Ch9/9Qdc/9h81GHlH7nGHiuLwwT2xGsNhGI9D+XSOPJhS/APxEMmSWaF5KraHUYM2xTOfYibOjGQmlYQNt67lE3czbTh32K+mDkv85lptH7gvyYBWUvH7ZwaOvs0tJ+BXIUBM6uNQgSLmdu8pUHSCpNBmZbW12zFPDpEkT8AUMxgBqVuKMrAQk2IEgRA+8yIMScLVWC+1Hsqj6NCLh0WJmOoJJsPLSepkVFsY8+SRU2AkRBAzQKCgD0rCNobAcrxpSFXC6vN977JLjjzF9HQsR7QyO7Q3c8BpyPNzadMqBJI/j0s5bYjr0IQwEAoLB1JVTHhv1qc0t9Jm7hoRmKMnO37wseqTYMRuW1xHw0rlVH4mnMMYowKotkEWMBrfU35ZwJHwRE1HxySV7FUmcPVhBobSMC3H0hBz7dFcpSY601xd2nlLwACla07hSQwWqOgIOqlqimlqKp0sicdQwR1iU0DznsKXIjuJQneKqVHwFxAryKwpnMp5A/peOxAMH4oj5joba8BAXzqL1jPgONg7RcpSd7KwTPrh+qugerOK+57CJ3AbT4krV5SwMposAhWwMWrSI+FRUtbE1quVTWKZIUIvqMx7NhEgBDSx4rrupGh2sEW3cIZfqZ2xPQXvEjE+EgWjuoJwMZLw6Vlfh9wa4PVwRvM8mJQv7YQswBYLwj43SJHYfWNAdA1YvUO8kW6ofg3Hu0pZZT58rw1I2ppgLJGUy8uQI3t6xq2bPCOJ1EwaaQRVaSo4W1GFlypUKuKaIal5qL7TV8YUpRsNi9oWceQdvMVj/F9T4jWmthKP1ypNyEBCzZPJEvkGEggsFcyctIUgMEOtIUb+vRjDxyApjeJ3hjoioY+QQ9ntcIMscCEWLOp2EuTpeqeDWIYXFxK7szTdopbK1gF30zpR9d/VheIRImNEhZQCE9dr+JLWVwFSkK3xYvsK+h6WAQTep2Mt44mZ60uLAl1ySAE6nXL6JSZTd9ViqfAThACnuXQ0R5yn5/KA2FFBWk91VaJV9Q3D+wFAIXBA3i62vqjTYRsy2JlrcJ9dDf8v3eh22KmWjkHXMR73jPtHIf1v78m6gZz7XXbnr57debBrv/CxQEWgrcZLeT0zxTyFurWfkptIPJJUCgTkQ4JtFVFOIJTFAn2cx7IUP09PsXQhUSr1E2JnBsD8ZrXgL1X8k6uDnZNL1OQGNX5G51ighkNnahLE5OmeIMToo/TEE4Jl7NrUMAnJ92EErZ+sW2SxRw5VHTPLusVTpNjJ3Y0VItabH8CE1nsQ3GO1vF0fkdY6k1ot1BMnlpGTBYKzedG6gLHLRCzLsr1kPLiB/IEdCX2QhBYOG9nVZFsDUVTNEExJjyncvZUiPGQUihZWUmP5YCCu7hTAiAf1JDiFgQCbIolJK0CZoHBODLffW+hlKAK50pJEY1tP1CA1Nn6gM49oi7OmYwIRzOAqxQQsrTMy2VGp57ZZVd2tqVIAlpzpOLQpdkHFssSYzyzJc+FSLgsFc6XDjWP59vWLVqHWarw/7q3UM25JFjSdJhdgzAWVeGghd1gw5yq1qEfIEGIhws6Tl1KokipUoheY+J9mR06fqjKxPSuW0V4HtbSz16DHG8gN2dHjh+hxxYjD/qhFiIdgKUK6F5wNG6qRbeD3YlIJxLR24APlbGiG0hIQKlJke6o6JqBVOo6Ny/BrjMym8ZHdN/gbWW7mXACXjWmZW6xWiy2kxDtqiyciSlDABOFSUMVXXbXt9FZoRGxamvq8dOfpo3jCb+FyqUW7wA+mJKuvFHPovo6MTyggQXrLOuIMpCw7yDhqcEdWY2YHyANo5iDHCT1IeEmUkVS0yHBtpHeIRVHfKZYjZuTxlvLU0sj5rkGxN5AZtKPYD1HsKRsBYsn64BnyJpTHIqkZsCajRHFAFl0zcygFnXEz5IexeSTy8k41+sIp81YwJ7F4GHPjNVYgqDmnk8KoqAVx1RTiVeJ62THAUs5ai167GJhqibRSsXKTxtdcSju2Ok50Eev9NT72Vm47XybYAwV98tFgRKGc3Iu77iD3gfqGsLYvYQiGZDDwGyLRaBfe0IUx1JUWkH/FhxOr7KHVBPsti6VZ153VimXFEorOCvZlukcSZ91qp6uwj217KwpduAZVruQU7Sw+X6DF5yh2+P2GvZt0VkNpr+1Pyk3E4f8t8e/3b9+W/PzFN+pU3UV3GPVIj6HtVMAl2pFD4x/2Q3CPwrWI5c9SXL0jrP9R8Jx0PHFsWZdiS60b9UrPoY0NkqiULLdWRziLRRGYT6+2jMhLkBDoBhRrglkp4t7pmLJSO3dDZxRNAV/d5vaxqD1X0+KAjpVgtr+8etJb69EyUGchAguExVmMtGOcDYtv+FR0dp0jFTovjtG8nVOCDlvuWw+jHA1BQ0OrYoOIPaymBDtQkENoa9GGsGGhDsaOsVs0V9ys3YJKfmluVFRz9S1es7se1rOtOzm8Rkj9wS6k/tPwnkfq7usXrx69iA2L+hyokgoB3WIm8534FOUYE9TtRhVsbGIulWZX26Rh7AHVpsWCxb3VsnAROE5br8uHW7isockQdbmpmwxyDKrI3WkSK5XdtievXfH4T0Nej9XdEFoapRY6w/9B5+VDSuWoIjM3t1miP+H64RINIZTX1jqOfn1SiN7fY3dT17VQb5Jeh8lAbdaNo/Z5drokQo3IQMIYO5ISoys6ZD2h4kaXphBUIRRJCq2t2S5DPIOMWGuhP2g8ugb57SqXfxrye9KSH5khmOyCFi5xpbHx0y0mv7NuhljKALdBY2u0OLALIcd7PHUHjLVSxWK05lhc7bZGdg5cwh4D1W40LIb3RhMHmn90LUNI2rakofeXDwDfmIuOCSUOk/qkb09Yu9ygT0BY33DXki+CWiQpM6R9oOUSs0/ITEp1hSVUCy2tNgdx1bvSlC4khRSd2No56KIY45dgrZjMBNsdJUhx38DK1Q7btWCUb6wsI7Fr2EsWtVq4fOZcukmXxZBDTQjxGtSyq+7/pZsC72Ps57ce1HCsqXKtUK+DXWDyR3DfPHHNRDvyOpAHnd2RDsUoxqsLEgZtFARtk2OrKc9RCKvtSzCdINOzkCXnpGV0zFs/kzrw4sQBqVzp2BZRHKUceyuxPpsKJ7AvN5RFxfDbAp5GzpvUtJWLexyHb7l+fVU56TTtsKYv3xaCElwp9dXR3RuzRc8i31utBSpz0SnehpOIgXIqxnHXoRcMJfdMOZ2SA6O5YhC3ViKgo05fnUoj0roT2vwYOPLzV2/aPRFHGJdxAx2EW1xJvFVnH2AdUBLOTAh1RktmGwsiAdkGy6hi3ynaOvaNV2aaSY4nZpCRaKjCL1IImbMVyCYhD4RpZbiK8LyOO2jimtDMVnNkFYuLgXptvuf4L1l2slqivbPxfqVJjMcuMfSq0eCw19pButlWiVnp0N1piXMNAfSh6OPxDQmg8f5WAujohgXQ8G9MAF3pfhiMvwcn6hnnvj1pkw62DzreRbN+BEl0bgjGtw5rzInMMFyGVMWF5GkIUl4J0gsNp7rQlfz/El5g0vXoAk7VJGjdcGqr1FzhPiASgIRcVlp9sE990Uk5t+wM586ImCdfmaRqJBWPsuVBq7Rv1cvzRD0Rpf9p6A7fyTCfOw5iw9wJCiQEPh9K20utbclh1z5E1OQckoRxpjpzTSqSg6vdt0FRvIou9O2ljHEQWaEbmdQap/jZzMQgDOTfKKZ6EnpRUCZ+T00yxx1QxFVDrUzOuc7+tzGk4DzRoW4/qx8LR6GEsSAsDSjES6wYqlngkZpDekx7TYj241DD1UDG7lST0PzEFIBfZiY9wdU0VX8mvSanMfoXk3Lhiip2LEdrwoTs6ZQ2JA3CYXIg5GoTupNjffc+RbywDJc21Vj0fcWyE0dCElzaM3P05AkfRow4kdZwrljmrqHJz4xsTJiM1BBCi0hpHLVYgBOnQgQIIxZJ86eVCkV8QrRHNGVQfIdvG8RtCusQAwzHdKhnlLHWw2QqjamMNi/x6bleSiCYooLpsK11w5njCuO9qSX1Caqxc4Q9HFdCLgMg7gW6RAMaSlzMOm/j6a4SS0iOgyH9UUpv1JLLhbvOZyMWTYr8gDwcdBAFMISiHOThhe+WvqNr9yTEDZXZBqjgGjmU49EOR3zROOJ1QMF++zOxEi9cPkrpX1x0tQgmoKgxh59vPKGpxRZHH9x8XGSNFRFmtxtZDLcyumFObU89G/TU+VwDjzuFv17Ynvod/PuyyTLdU3/EHxe68MhOz/GDA0lv1Wv9fU89h89/gbXSleupJ/CBbfmvUJ8FWf0iZMUO1FPQRrlsTvS8/vvpWTd8gzp6rmT8flxT5s3UccbGugaHHxN2RsfA0k8bdBJnGkZRUP3MhiBSy90fuyLomHdPHz8FLv2fsG6fnzH3yox7anwIe3k4Hqh5XZf+ZG8vdXYAj90b7g+Gw/Hh3sH946PR6HhA/x4cbc89xjvu8Xns8mbu8cI2PfXdQKpsDNSpNJyi9jNt3txWdTVO1J90ZlOL2dVSPkPapbGKAPSAlWqkbt2t5A0vQoLSm2ATeh36RPy/BvN/KnRkjA9vBdEfHwHRD/cPN1L9wWj/4Hgvq6sfBng0BuPDwf7h9mR/uCP7z2OfN5N9KLvVU0+jxL9Sfaunfj+QClyD2IQedBKU9YkR3ZtP/4k6Ldq6WZcbWj7cSnJ/g5YJPJLnFzbLmJs9jrWteupgeCsI/WAIhD4+2Czd94dHe98Pap8AnQ+P4fNgf3+0PaEf7Qj989jnzYQeAqUJyJ8PpPDnrSTGl5ZbAHuXWIOdjN/MV2vvAE7BvoEY+eeXyZxCAjmQGwC992s672e5iV8P1O90dYmZhN8WlpI466V6VV0rHGF8f0eTn8d2bqZJrDjVU38GwfvI2Bmo4fZH0Ndfwuc/zLWfG8vqPEvl183EFkESkxr+DL0Iofyv5C5gUUm0fSMdSAYjm/ufm6IPOjrI4hP1Ak4RXixx22JclGA976b1Av2Y3VqSbLa/ldxigxZ/+vgl2nnPw0yftjMFGXkLmMPdZ+dP7/XUKVdAVfBp/+i9OvuD+/sPriHLj3d84/PY6XfwDSp6jSa6UPj69wMy5wmncJjV8HwgVbCliKvL2M0QKl4TgucMJSnHeivJ+/fi7IKpPZ5juM2rIPI5d40+Wl1XgHyG928DbY+Aso8fkEa+/w6aHg4BqQ/HRw/694/wC9jmQT3BJK/h4O1GMvfA4IWcZ+f49gWMaPhg/4jmh36D4wMptlXOXmocde1K+H487lLa8Fj8Na6uXd7+zDQZfp0bnSJxHx8O8ePUOaL1Bw9G+HHW1PQxVB8LQ9vDx6ZL+iN1CUXzfP13/x9QSwMEFAAACAgAKKuSXVwr1HuYBAAAsCIAAA8AAAB3b3JkL3N0eWxlcy54bWzVWktz4jgQvs+vcPmeMQaGgdSQqSQzFKnKstkiqT0Luw3aCMkryUmYX7+SXzg4bEGpfZhcEnfb3a2vH2qp8+3725Z5LyAVFXzqh597vgc8EjHl66n/9Di7GPue0oTHhAkOU38Hyv9+9enb66XSOwbKM99zdfk69Tdap5dBoKINbIn6LFLghpcIuSXaPMp18CpknEoRgVJG/JYF/V5vFGwJ5f6VERiL6AckJGNa2Uf5IMvH8in/NRNcK+/1kqiI0kejyti0pVzIa0vwDWdzzdU7ztwSLAeI0teKkibzZ0mz/EjpBueGxtQPrNJnkNywXwib+v2CpH7VhLCi3KqaNixojPB1RQN+8bRsWjH1f20ubheWtDKqpj6RF8tr+2FQLjc4BCE9fLK//okqFQwSXX6flt83vwhaEDOigetl4UjDheReRM8QL7VhTP2eXxCf7h4kFZLq3dSfTEriErZ0TuMYeONFvqEx/L0B/qQg3tP/muVRUBIikXHz93ice52p+OdbBKk2AWiYnFgHaBF5Q/tuRveqB7lq1dAb5q8cKC398aHcLYmkcJZiret3YN09Vdq7yRgD7X1xlrYBYrPYGx9aeqqhhvhv5bj/U3TLhM1nZ4NvmAk+7xHetLMowrkwMWxJGkPeMltpqhkcQhmejtJSS1GA1BTQ758sIBFCm1WBJyEBaYo0oATypINA1mTFwBOJRzK9sWKp2TWcw0PEuzw6vBmVJlHuuJHj7lrgL8DMZmVg1ZnkOEm8yLYrkHg4JnSdSQQMq5ow6Lom2MhqKcGILCO3VdAQ5AKP89xCqRaNEECo44xy8DhOQNU55CwpIvlzyxWnrvecQAo7CqRRB3LnuxSkcdmzs6THDzec3snI7etlUSmLfOygBBe9kLM3vnTgDWoMfPO+YvYTeLtvVYy/dl2MCxRCJDTdvTITjIlXiPFypbDMPQ5TskartXVjQeLY7N2YDZB7JheAjRASl3hlHCPZhLW2obOcH+YQjNZY4JWNJV1zYlpVd0nN86Z77uTS3L2Xi7kVXFOeAUL7ZOW5Y05YVtR/VNDdY7TZaiK5sLDNWdbCbkwM65RW7ZWtlq2bvRIn7BA8Uq27dRmGve7cXpxLJ4S9s77rQD+PYRcoPBe3LmKwXdw6ELjbXmQLVgNQIdG6W+0aCcTWzB1TG/sIKdTcZ9yDvnJN6yg+Oa/C1HnjvvXZM2Pr6IRwZvzD9Or2GDDHKWULW8bmSBnyDkOk7B2jBUfrBI+dt0VPcajl9CuRHD7cpgtJWp0X7qlaDvi8ByLJWpJ049mZ6SFoZ9wGBO8HhVfV7Ne8r80J3p6aS025TMu6s8M/+zPIZ3zWMK8cUu4rSb6EFTGK/qzHq/lH5YyV23r6AX2/jIo7KRhlDFTUUkM5Jn0GSBcNiWE124X0nnJQB3SVkojm09sVJEKCHermgUYSU53Na/1e8aLItL2hvX9hta3NGWw9uV4dKqgnyIN6pryfIBe0xiA4h/Us6IdHoe//dtD33kHfOwp9eCb0/dEHw/uRM/ThUegHvxv04bgJ/fgo8v1zkR8e+7eJNvLVX+rq039QSwMEFAAACAgAKKuSXdbsFkYlAQAA5QEAABEAAAB3b3JkL3NldHRpbmdzLnhtbG2RTU/CQBCG7/yKZu+yhRhjGgqRSKNJ48FCPA/bga5udzc7Uwr+erdBYkRvM3mfeedrtji2JjlgIO1sLibjVCRolau13edisy5u7kVCDLYG4yzm4oQkFvPRrM8ImSNFSXSwlPW5aJh9JiWpBlugsfNoo7ZzoQWOadjL3oXaB6eQKJa2Rk7T9E62oK2YR8tP59qkzw5gcrFF4kKziLnHoNByHC9NhRzAGnfQGV7DtmLnLyW3029ZudYDDxF5UFi4sCkv0OSMbMGAVVjFMQwuT4yPrtueozddc3OF1+7FcYlwwCWoDzJAzcNwkCusM+sA2lRD1/8cVkcfT1k1esevyF2wVxDU7x1xqS0+od43/GzjiuZPF8JiVcLJdfxLkT+by5//zEdfUEsDBBQAAAgIACirkl3NVmysbwEAAAIDAAASAAAAd29yZC9mb250VGFibGUueG1slZDdasIwFMfvfYqSe21StdZiFXUWduNgOthtrLENNElJop2PsIfZC+xmj7PX2LGtMuZATAic/M/3bzR5E7lzYNpwJSNEOhg5TCZqy2UaoZd13A6QYyyVW5orySJ0ZAZNxq1RGe6UtMaBdGnCMkKZtUXouibJmKCmowomwbdTWlALX526pdLbQquEGQPVRe56GPuuoFyicVPPKUNJBbRZc8GMs2Sl86wErQMKKpVhBGIONI8Q9uD6uIv7uAfPA6uH3FNgklFtmL0Ewk61SBPL9IrZCD2untpB0B+2SZ2yo4Lnx3OGrnpWjoLbJDvrB6o53eSsdhmegmNvNjhCC4yxt4hjVCskQnNQBkF/1ijeaY7qDBule1Hq+ao61ZfUdZKqziUGero1pStaD0ymr7zBRHO7BPU88/fH+/fnV7PMFUECBDGQI+f7L8HAv5cg3Vt1F8DpaUdv9gtgN5jHg3k8/QuQ+DcA9uDdAtgYZtz6AVBLAwQUAAAIAAAoq5JdAAAAAAAAAAAAAAAACwAAAHdvcmRcdGhlbWUvUEsDBBQAAAgIACirkl3w09Pm4AMAACgRAAAVAAAAd29yZC90aGVtZS90aGVtZTEueG1s5VjLbts6EN33KwjuW1kvRw7iFLVjo4t7L4rERde0REtqKEogmTj5+zuiXpRlJW7jogXqhU1SZ868yOHIVx+fMoYeqZBpzufY/jDBiPIwj1Iez/HXzfp9gJFUhEeE5ZzO8TOV+OP1uytyqRKaUQTiXF6SOU6UKi4tS4awTOSHvKAcnu1ykREFUxFbkSB7oM2Y5UwmUysjKceIkwxYb+iOPDCFNiUnvm7YVwy+uJLlQsjEXahV9kQ0OLq3yx/5LJdMoEfC5hg0Rfl+Q58URoxIBQ/meKI/2Lq+slohpkZkDbm1/tRytUB072g5EW9bQXvtzS5uWn6n4h/iVqvVcmW3fBpAwhBctQdYbx3Yi4bTAFXDIfdy4k+8Pt7gdwf42WKx8Gc9vNvhvQE+mEy9T04P73V4f2j/4tNyOe3h/Q4/HeDXF7Op18drUMJSfj9Al/lsM9NCdjn7fBQeADxoNkCHsoztVclzNbrZMvI9F2tA6OwSlXKkngsAhADcpBmV6D+6R7d5RnipiVxSYiCqpVAeLFkHxFnKf5GWjtgyPdV+Z+Nu71LG7tQzo/9IbZPMWRqtYVFPtFQb5iKBYa2vh4sF0WMkcvUtVcldQgrQY2sNsaypY4mKXEJy8Si3LhEpV9Wa3xxrQBP1bx5Vy6553FsaPYulqcgtCU5V5l68TZldAU/UZvvHtfkvarOMaMIWR6Ss5vbUqVQjGRJGozLuFUGTlrOnSCYkonWO7KOO2O6JYQtej5qhbea+TdspSTLVeSPq/DNkaTLIkjU8joz3Z2gPVvmOj1FIijneQQmBYVYAn+QxRoTFcN+Hqnbl1cN86PDxbWlPRh3uqSiEVDdEJpWUftTchryz3/G9Mg7nceBINTrNCjewf6MV1mFq6W5HQzWy0k3rZ/mDouIuifZoyx7ELQG7vWp3RalUEOJmAl2O79Ubr3/y61NweOvWp4OwIiF1TQqM3FdwPW5t0DPDPGvE9p90xT2jK/7f60q5cymnbqQ7COgDBEHlHp3jXKgkhypUJGm4FtA5aF1gF3TKqjQJsfIlorSVPnZ1q+KoilycqNs0RiKFSqcSQekXVfv5CpntmPdrQ1TXmdZcWVS/W/pI2aY8vdPSf4ySpprUgdC4w6RZx07XNl7/wZ2PN9L5vNwedIq8H+lFPKPoG1fB7G0m/OBV6xz32PFPvmoLohJUfkHhTkXIaNvfbvJbyD5qO0oEG/F9UB+/dnELNgeGcyXVr22juhQEI/k+Z/NpBNsdCfbL6n4+2P6RWPsvh9oaHlHLeJPRs8GfCfn2O+iuX29k9fr0pARZNm+BwGN1otfv/gdQSwMEFAAACAAAKKuSXQAAAAAAAAAAAAAAAAkAAABkb2NQcm9wcy9QSwMEFAAACAgAKKuSXdz5twYNAQAAEQIAABEAAABkb2NQcm9wcy9jb3JlLnhtbKWRPU/DMBCG9/6KyHviOBFRZSXpAOoEEhJBIDbLvqYW8YdsQ9p/jxuaFEE3xtP73HNnX705qCH5BOel0Q0iWY4S0NwIqfsGPXfbdI0SH5gWbDAaGnQEjzbtquaWcuPg0RkLLkjwSRRpT7lt0D4ESzH2fA+K+SwSOoY74xQLsXQ9toy/sx5wkecVVhCYYIHhkzC1ixGdlYIvSvvhhkkgOIYBFOjgMckIvrABnPJXG6bkB6lkOFq4is7hQh+8XMBxHLOxnNC4P8GvD/dP01NTqU9fxQG19XkRyh2wACKJAvo9bk5eytu7bovaIi+qlBQpWXekpMUNJdVbjX/1X4Qq3mYn/2GcBW2N/xyxXX0BUEsDBBQAAAgIACirkl0+XkKWrAAAAB0BAAAQAAAAZG9jUHJvcHMvYXBwLnhtbJ2PsQrCMBBA935FyN6mOoiUtEUQZ4fqHpJrDbSXkJyl/XsjBXV2PN7d455sl2lkM4RoHdZ8V5ScAWpnLA41v3WX/MhZJIVGjQ6h5itE3jaZvAbnIZCFyJIBY80fRL4SIuoHTCoWCWMivQuTojSGQbi+txrOTj8nQBL7sjwIWAjQgMn9R8g3YzXTv1Lj9Pu/eO9Wn3yNPHk/Wq0oRTZd6kubbDuU4pdJ8e1qshdQSwMEFAAACAgAKKuSXRw6325UAQAAbQIAABMAAABkb2NQcm9wcy9jdXN0b20ueG1snZJRb4IwEMff/RRNn4e0lSIlgFHQxWQPy+L2XqAoCbSEVjdj/O4r6mb2tvh2vfvf7393aTT7ahtwEL2ulYwhHiMIhCxUWcttDN83KyeAQBsuS94oKWJ4FBrOklH02qtO9KYWGliC1DHcGdOFrquLnWi5HtuytJVK9S039tlvXVVVdSEyVexbIY1LEPLdYq+Nap3uFwevvPBgHkWWqhim0x+bY2d5SXSDH0HVmrqM4SmjaZZRRB2yZKmDEV44bMKmDgoQIguSrth8eYagG8QEAslbu/l8/Zxa2MGETfepTZ+crqkQnOALz0VjI4jhE4CpksZOY4co94XohzxCGDOMrRUKqD/xqce8gODFhNKh4yZdZxct5sSKBPIQntKCMe4hn5CccpqXtMqHhjehRX8QZapKgYemv74d33Kj/ul8ET/oTS7e53Pk3u8SuT8Ht+H9nySjb1BLAwQUAAAIAAAoq5JdAAAAAAAAAAAAAAAABgAAAF9yZWxzL1BLAwQUAAAICAAoq5JdmCLC/+4AAADjAgAACwAAAF9yZWxzLy5yZWxzrZLdSgMxEEZfJcx9N9sqItK0NyL0TmR9gCGZ/aGbTEim2r69oYi6UFbBXs7MN4czIevt0Y/qjVIeOBhYVjUoCpbdEDoDr83T4h5UFgwORw5k4EQZtpv1C40oZSX3Q8yqMEI20IvEB62z7cljrjhSKJOWk0cpZep0RLvHjvSqru90+smAKVPtnIG0cytQzSnS/9jak6BDQW050SKmsp1kKJeoBlNHYsCxfS7tfE5UhQxKXzZa/t2I23aw9Mj24CnIJbFp4lvnnZPT7rM9q3N7TR17yML+lwc6Z2adbq7pREeh4MjNW2GMX0p68jk3H1BLAwQUAAAIAAAoq5JdAAAAAAAAAAAAAAAACwAAAHdvcmRcX3JlbHMvUEsDBBQAAAgIACirkl3rrSi63QAAAKoCAAAcAAAAd29yZC9fcmVscy9kb2N1bWVudC54bWwucmVsc62SzWrDMBCEX0XsvZadhlJKlFxKIdfgPoAqr3+ovBLabYnfPqIpqQMh9ODjzLIzH8tudsfRq29MPAQyUBUlKCQXmoE6A+/128MzKBZLjfWB0MCEDLvt5oDeSl7hfoiscgaxgV4kvmjNrsfRchEiUp60IY1WskydjtZ92g71qiyfdJpnwHWm2jcG0r6pQNVTxP9kh7YdHL4G9zUiyY0KzTL5jK9qmzoUA2dd5BxQ+nb/atF+FMl3nRP8OncZHpdkaANJbT88/kFcrLsU6yUpJO/OCH7k2awuEPrqx7YnUEsDBBQAAAgIACirkl1NK8B+UQEAABIFAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbLWUy27CMBBFfyXytkoMXVRVRWDRx7JlQT/AtSdgNX7IM1D4+04SyAJRHi3dREpm7j3X9jijydrV2QoS2uBLMSwGIgOvg7F+Xor32Ut+LzIk5Y2qg4dSbADFZDyabSJgxlqPpVgQxQcpUS/AKSxCBM+VKiSniF/TXEalP9Uc5O1gcCd18ASecmo8xHj0BJVa1pQ9r/lzlyNBjSJ77BobVilUjLXVirguV97sUfItoWBl24MLG/GGG4Q8SGgqPwO2ujfemGQNZFOV6FU57pIm6GkKEaVeIgVXHDc6kDRUldXANkvHkqKzySN7QiILfejj8JDgcvRukxr1mcSvkIysmDFTH/UvkHurbewYrAGRJ8zVRW99MgQCEWvw+hl2zicj9BZXj9BXnLL+rAlg4J9jQHMfDJhLZoH4kkP3HP45QGtz+uRpU8N/nHvru8PL9p82/gZQSwECPwMUAAAIAAAoq5JdAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAA/0EAAAAAd29yZC9QSwECPwMUAAAICAAoq5JdPBIKABMnAAC7zAAAEQAAAAAAAAAAAAAAtoEjAAAAd29yZC9kb2N1bWVudC54bWxQSwECPwMUAAAICAAoq5JdXCvUe5gEAACwIgAADwAAAAAAAAAAAAAAtoFlJwAAd29yZC9zdHlsZXMueG1sUEsBAj8DFAAACAgAKKuSXdbsFkYlAQAA5QEAABEAAAAAAAAAAAAAALaBKiwAAHdvcmQvc2V0dGluZ3MueG1sUEsBAj8DFAAACAgAKKuSXc1WbKxvAQAAAgMAABIAAAAAAAAAAAAAALaBfi0AAHdvcmQvZm9udFRhYmxlLnhtbFBLAQI/AxQAAAgAACirkl0AAAAAAAAAAAAAAAALAAAAAAAAAAAAAAD/QR0vAAB3b3JkXHRoZW1lL1BLAQI/AxQAAAgIACirkl3w09Pm4AMAACgRAAAVAAAAAAAAAAAAAAC2gUYvAAB3b3JkL3RoZW1lL3RoZW1lMS54bWxQSwECPwMUAAAIAAAoq5JdAAAAAAAAAAAAAAAACQAAAAAAAAAAAAAA/0FZMwAAZG9jUHJvcHMvUEsBAj8DFAAACAgAKKuSXdz5twYNAQAAEQIAABEAAAAAAAAAAAAAALaBgDMAAGRvY1Byb3BzL2NvcmUueG1sUEsBAj8DFAAACAgAKKuSXT5eQpasAAAAHQEAABAAAAAAAAAAAAAAALaBvDQAAGRvY1Byb3BzL2FwcC54bWxQSwECPwMUAAAICAAoq5JdHDrfblQBAABtAgAAEwAAAAAAAAAAAAAAtoGWNQAAZG9jUHJvcHMvY3VzdG9tLnhtbFBLAQI/AxQAAAgAACirkl0AAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAD/QRs3AABfcmVscy9QSwECPwMUAAAICAAoq5JdmCLC/+4AAADjAgAACwAAAAAAAAAAAAAAtoE/NwAAX3JlbHMvLnJlbHNQSwECPwMUAAAIAAAoq5JdAAAAAAAAAAAAAAAACwAAAAAAAAAAAAAA/0FWOAAAd29yZFxfcmVscy9QSwECPwMUAAAICAAoq5Jd660out0AAACqAgAAHAAAAAAAAAAAAAAAtoF/OAAAd29yZC9fcmVscy9kb2N1bWVudC54bWwucmVsc1BLAQI/AxQAAAgIACirkl1NK8B+UQEAABIFAAATAAAAAAAAAAAAAAC2gZY5AABbQ29udGVudF9UeXBlc10ueG1sUEsFBgAAAAAQABAA0AMAABg7AAAAAA==";
+  var DOCX_NAME = "2686458 Wenling Lu EDS457_Reflective_Report.docx";
+
+  var source   = document.getElementById("source");
+  var pagesBox = document.getElementById("pages");
+  var stage    = document.querySelector(".stage");
+  var pager    = document.getElementById("pager");
+  var prevBtn  = document.getElementById("prev");
+  var nextBtn  = document.getElementById("next");
+  var statusEl = document.getElementById("status");
+
+  var originals = Array.prototype.map.call(source.children, function (el) {
+    return el.cloneNode(true);
+  });
+
+  var pages = [];
+  var current = 0;
+
+  /* ---------------- download ---------------- */
+  function downloadOriginal() {
+    var binary = atob(DOCX_BASE64);
+    var buffer = new ArrayBuffer(binary.length);
+    var bytes = new Uint8Array(buffer);
+    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+    var blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = DOCX_NAME;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
+
+  /* ---------------- page sizing ---------------- */
+  function pageHeight() {
+    var view = stage.clientHeight || Math.round(window.innerHeight * 0.9);
+    var h = Math.round(view * 1.5);
+    return Math.max(560, Math.min(1800, h));
+  }
+
+  /* ---------------- block grouping ----------------
+     A heading is kept with its first paragraph; the sample
+     figure already contains its caption, so it is atomic. */
+  function buildUnits() {
+    var units = [];
+    for (var i = 0; i < originals.length; i++) {
+      var el = originals[i];
+      var isHeading = /^H[1-3]$/.test(el.tagName);
+      if (isHeading) {
+        var unit = [el];
+        var next = originals[i + 1];
+        if (next && next.tagName === "P" && !next.classList.contains("figcaption")) {
+          unit.push(next);
+          i++;
+        }
+        units.push(unit);
+      } else {
+        units.push([el]);
+      }
+    }
+    return units;
+  }
+
+  /* ---------------- pagination ---------------- */
+  function newPage() {
+    var page = document.createElement("section");
+    page.className = "page building";
+    page.setAttribute("aria-label", "Page");
+    return page;
+  }
+
+  function paginate() {
+    var h = pageHeight();
+    document.documentElement.style.setProperty("--page-h", h + "px");
+
+    pagesBox.innerHTML = "";
+    pages = [];
+
+    var page = newPage();
+    pagesBox.appendChild(page);
+    pages.push(page);
+
+    var units = buildUnits();
+
+    for (var u = 0; u < units.length; u++) {
+      var nodes = units[u].map(function (el) { return el.cloneNode(true); });
+
+      for (var n = 0; n < nodes.length; n++) page.appendChild(nodes[n]);
+
+      var overflowed = page.scrollHeight > page.clientHeight + 2;
+      var hadContentBefore = page.childNodes.length > nodes.length;
+
+      if (overflowed && hadContentBefore) {
+        for (var r = 0; r < nodes.length; r++) page.removeChild(page.lastChild);
+        page = newPage();
+        pagesBox.appendChild(page);
+        pages.push(page);
+        for (var m = 0; m < nodes.length; m++) page.appendChild(nodes[m]);
+      }
+    }
+
+    for (var p = 0; p < pages.length; p++) pages[p].classList.remove("building");
+  }
+
+  /* ---------------- page switching ---------------- */
+  function hashFor(index) {
+    return "#p=" + (index + 1);
+  }
+
+  function readHash() {
+    var m = /^#p=(\d+)$/.exec(window.location.hash);
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  function writeHash() {
+    var target = hashFor(current);
+    if (window.location.hash !== target) {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", target);
+      } else {
+        window.location.hash = target;
+      }
+    }
+  }
+
+  function scrollToPageTop(smooth) {
+    var page = pages[current];
+    if (!page) return;
+    var delta = page.getBoundingClientRect().top - stage.getBoundingClientRect().top;
+    var top = stage.scrollTop + delta - 12;
+    stage.scrollTo({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
+  }
+
+  function show(index, opts) {
+    opts = opts || {};
+    if (!pages.length) return;
+
+    current = Math.max(0, Math.min(pages.length - 1, index));
+
+    for (var i = 0; i < pages.length; i++) pages[i].hidden = (i !== current);
+
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === pages.length - 1;
+    statusEl.textContent = "Page " + (current + 1) + " of " + pages.length;
+
+    writeHash();
+    if (opts.scroll) scrollToPageTop(!!opts.smooth);
+  }
+
+  /* ---------------- wiring ---------------- */
+  prevBtn.addEventListener("click", function () {
+    if (current > 0) show(current - 1, { scroll: true, smooth: true });
+  });
+
+  nextBtn.addEventListener("click", function () {
+    if (current < pages.length - 1) show(current + 1, { scroll: true, smooth: true });
+  });
+
+  document.getElementById("download").addEventListener("click", downloadOriginal);
+
+  document.addEventListener("keydown", function (e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    var tag = (e.target && e.target.tagName) || "";
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (e.target && e.target.isContentEditable)) return;
+
+    if (e.key === "ArrowRight") {
+      if (current < pages.length - 1) {
+        e.preventDefault();
+        show(current + 1, { scroll: true, smooth: true });
+      }
+    } else if (e.key === "ArrowLeft") {
+      if (current > 0) {
+        e.preventDefault();
+        show(current - 1, { scroll: true, smooth: true });
+      }
+    }
+  });
+
+  window.addEventListener("hashchange", function () {
+    var p = readHash();
+    if (p !== null) show(p - 1, { scroll: true, smooth: true });
+    else show(current, { scroll: false });
+  });
+
+  var resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      var keep = current;
+      paginate();
+      show(Math.min(keep, pages.length - 1), { scroll: false });
+    }, 180);
+  });
+
+  /* ---------------- init ---------------- */
+  function init() {
+    document.body.classList.add("paged");
+    paginate();
+    var fromHash = readHash();
+    show(fromHash ? fromHash - 1 : 0, { scroll: false });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      var keep = current;
+      paginate();
+      show(Math.min(keep, pages.length - 1), { scroll: false });
+    });
+  }
+})();
+</script>
+</body>
+</html>
